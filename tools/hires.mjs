@@ -1,15 +1,16 @@
 // Re-render question crops at a higher scale using build/segments.json (scale-2 coordinates).
-// node tools/hires.mjs <scale> [exam] [no]  -> build/hires/<exam>_qNN.png
+// CAT=<cat> node tools/hires.mjs <scale> [exam] [no]  -> build/<cat>/hires/<exam>_qNN.png
 import * as mupdf from 'mupdf';
 import fs from 'node:fs';
+import { RAW, BUILD } from './cat.mjs';
 const [scale = '4', onlyExam, onlyNo] = process.argv.slice(2);
 const k = +scale / 2;
-const segs = JSON.parse(fs.readFileSync('build/segments.json', 'utf8'));
-fs.mkdirSync('build/hires', { recursive: true });
+const segs = JSON.parse(fs.readFileSync(`${BUILD}/segments.json`, 'utf8'));
+fs.mkdirSync(`${BUILD}/hires`, { recursive: true });
 for (const [exam, qs] of Object.entries(segs)) {
   if (onlyExam && exam !== onlyExam) continue;
-  const file = fs.readdirSync('raw').find((f) => f.startsWith(exam) && f.endsWith('_qs.pdf'));
-  const doc = mupdf.Document.openDocument(fs.readFileSync('raw/' + file), 'application/pdf');
+  const file = fs.readdirSync(RAW).find((f) => f.startsWith(exam) && f.endsWith('_qs.pdf'));
+  const doc = mupdf.Document.openDocument(fs.readFileSync(`${RAW}/${file}`), 'application/pdf');
   for (const q of qs) {
     if (onlyNo && q.no !== +onlyNo) continue;
     q.segs.forEach((s, i) => {
@@ -22,7 +23,7 @@ for (const [exam, qs] of Object.entries(segs)) {
       for (let y = 0; y < h; y++) dst.set(src.subarray((y0 + y) * pix.getWidth() + x0, (y0 + y) * pix.getWidth() + x1), y * w);
       const out = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, w, h], false);
       out.getPixels().set(dst);
-      fs.writeFileSync(`build/hires/${exam}_q${String(q.no).padStart(2, '0')}${q.segs.length > 1 ? '_' + i : ''}.png`, out.asPNG());
+      fs.writeFileSync(`${BUILD}/hires/${exam}_q${String(q.no).padStart(2, '0')}${q.segs.length > 1 ? '_' + i : ''}.png`, out.asPNG());
     });
   }
 }

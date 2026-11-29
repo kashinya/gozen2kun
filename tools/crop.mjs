@@ -1,18 +1,21 @@
 // Split each question PDF into per-question images by detecting "問N" header lines.
-// Output: build/crops/<exam>_qNN.png and build/segments.json
+// Output: build/<cat>/crops/<exam>_qNN.png and build/<cat>/segments.json
 import * as mupdf from 'mupdf';
 import fs from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { pageBands } from './bands.mjs';
+import { RAW, BUILD } from './cat.mjs';
 
 const SCALE = 2;
+// "問N" lines start at x≈105-130 (scale 2). The lower bound ignores scan specks left of the text column.
+const START_MIN_LEFT = 90;
 const START_MAX_LEFT = 135;
-fs.mkdirSync('build/crops', { recursive: true });
+fs.mkdirSync(`${BUILD}/crops`, { recursive: true });
 const result = {};
 
-for (const f of fs.readdirSync('raw').filter((f) => f.endsWith('_qs.pdf'))) {
+for (const f of fs.readdirSync(RAW).filter((f) => f.endsWith('_qs.pdf'))) {
   const exam = f.split('_')[0];
-  const doc = mupdf.Document.openDocument(fs.readFileSync('raw/' + f), 'application/pdf');
+  const doc = mupdf.Document.openDocument(fs.readFileSync(`${RAW}/${f}`), 'application/pdf');
   const questions = [];
   let cur = null;
   const pageImgs = {};
@@ -23,7 +26,7 @@ for (const f of fs.readdirSync('raw').filter((f) => f.endsWith('_qs.pdf'))) {
     // Skip blank pages ("この頁は白紙" etc.): only centered text, no body lines.
     if (!content.some((b) => b.left < 300)) continue;
     for (const b of content) {
-      const isStart = b.left < START_MAX_LEFT && b.y1 - b.y0 >= 12 && b.y1 - b.y0 < 30 && b.right - b.left > 100;
+      const isStart = b.left >= START_MIN_LEFT && b.left < START_MAX_LEFT && b.y1 - b.y0 >= 12 && b.y1 - b.y0 < 30 && b.right - b.left > 100;
       if (isStart) {
         if (questions.length === 25) break;
         cur = { no: questions.length + 1, segs: [] };
@@ -53,10 +56,10 @@ for (const f of fs.readdirSync('raw').filter((f) => f.endsWith('_qs.pdf'))) {
     }
     q.file = `${exam}_q${String(q.no).padStart(2, '0')}.png`;
     q.size = [canvas.width, canvas.height];
-    fs.writeFileSync('build/crops/' + q.file, await canvas.encode('png'));
+    fs.writeFileSync(`${BUILD}/crops/${q.file}`, await canvas.encode('png'));
   }
   result[exam] = questions;
   const multi = questions.filter((q) => q.segs.length > 1).map((q) => `${q.no}(p${q.segs.map((s) => s.page).join('+')})`);
   console.log(exam, questions.length, 'multi-page:', multi.join(' ') || '-');
 }
-fs.writeFileSync('build/segments.json', JSON.stringify(result, null, 1));
+fs.writeFileSync(`${BUILD}/segments.json`, JSON.stringify(result, null, 1));

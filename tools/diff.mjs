@@ -1,12 +1,13 @@
-// Compare two independent transcriptions (A/B) per exam; write build/diff.json
+// Compare two independent transcriptions (A/B) per exam; write build/<cat>/diff.json
 import fs from 'node:fs';
+import { BUILD } from './cat.mjs';
 const norm = (s) => (s || '').normalize('NFKC').replace(/\s+/g, '').replace(/[－−‐–—―ー]/g, (c) => (c === 'ー' ? 'ー' : '-')).replace(/[～〜~]/g, '~').replace(/[“”"]/g, '"').replace(/[‘’']/g, "'");
-const exams = [...new Set(fs.readdirSync('build/tx').map((f) => f.split('_')[0]))].sort();
+const exams = [...new Set(fs.readdirSync(`${BUILD}/tx`).map((f) => f.split('_')[0]))].sort();
 const out = {};
 let total = 0, diffs = 0;
 for (const ex of exams) {
-  const A = JSON.parse(fs.readFileSync(`build/tx/${ex}_A.json`, 'utf8'));
-  const B = JSON.parse(fs.readFileSync(`build/tx/${ex}_B.json`, 'utf8'));
+  const A = JSON.parse(fs.readFileSync(`${BUILD}/tx/${ex}_A.json`, 'utf8'));
+  const B = JSON.parse(fs.readFileSync(`${BUILD}/tx/${ex}_B.json`, 'utf8'));
   out[ex] = [];
   for (let i = 0; i < 25; i++) {
     const a = A[i], b = B[i], d = [];
@@ -22,4 +23,4 @@ for (const ex of exams) {
   console.log(ex, out[ex].map((x) => `${x.no}:${x.fields.join(',')}`).join(' | '));
 }
 console.log('questions', total, 'with differences', diffs);
-fs.writeFileSync('build/diff.json', JSON.stringify(out, null, 1));
+fs.writeFileSync(`${BUILD}/diff.json`, JSON.stringify(out, null, 1));

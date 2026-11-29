@@ -157,6 +157,44 @@ if (imgQ) {
   await page.click('#home');
 }
 
+// --- Category switch (ST / AU): exams, mixed exam, notebook and stats are per category.
+const cats = [...new Set(data.exams.map((e) => e.category))];
+const catOfQ = (id) => data.exams.find((e) => e.id === byId.get(id).exam).category;
+if (cats.length > 1) {
+  const other = cats[1];
+  const otherExams = data.exams.filter((e) => e.category === other);
+  await page.click(`[data-cat="${other}"]`);
+  const opts = await page.$$eval('#exam-sel option', (os) => os.map((o) => o.value));
+  check(`${other}: exam list shows only ${other} exams`, opts.length === otherExams.length + 1 && otherExams.every((e) => opts.includes(e.id)), opts.join(','));
+  check(`${other}: selection is remembered`, (await store()).cat === other);
+  await page.screenshot({ path: `${shots}/09-home-${other.toLowerCase()}.png`, fullPage: true });
+  await page.selectOption('#exam-sel', 'mix');
+  await page.click('#start-exam');
+  const os = (await store()).session;
+  check(`${other}: mixed exam draws only ${other} questions`, os.qids.length === 25 && os.qids.every((id) => catOfQ(id) === other), `${os.qids.length}`);
+  const oq = byId.get(os.qids[0]);
+  check(`${other}: source label names the exam`, (await page.textContent('.source')).includes(data.exams.find((e) => e.id === oq.exam).title));
+  await page.screenshot({ path: `${shots}/10-exam-${other.toLowerCase()}.png`, fullPage: true });
+  await page.click(`[data-ans="${wrongOf(oq.answer)}"]`);
+  await page.click('#overview');
+  await page.click('#finish');
+  await page.waitForSelector('.score');
+  check(`${other}: mixed exam scores 0/25 with one wrong answer`, (await page.textContent('.score')).includes('0 / 25'));
+  await page.click('#home');
+  const nbOther = await page.textContent('#start-nb');
+  check(`${other}: notebook counts only ${other} mistakes`, nbOther.includes('25問'), nbOther);
+  await page.click('#go-stats');
+  const so = await page.textContent('#app');
+  check(`${other}: stats show ${other} exams and history only`, otherExams.every((e) => so.includes(e.label)) && so.includes('0/25') && !so.includes(`${n - 3}/${n}`));
+  await page.screenshot({ path: `${shots}/11-stats-${other.toLowerCase()}.png`, fullPage: true });
+  await page.click(`[data-cat="${cats[0]}"]`);
+  const s0 = await page.textContent('#app');
+  check(`${cats[0]}: stats unaffected by ${other}`, s0.includes(`${n - 3}/${n}`) && !/(^|[^0-9])0\/25/.test(s0));
+  await page.click('#btn-home');
+  const nb0 = await page.textContent('#start-nb');
+  check(`${cats[0]}: notebook unaffected by ${other}`, nb0.includes('0問'), nb0);
+}
+
 // --- Offline: after the service worker is active, go offline, reload, and finish a mixed exam.
 await page.evaluate(() => navigator.serviceWorker.ready);
 await page.reload();

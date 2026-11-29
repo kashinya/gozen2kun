@@ -9,8 +9,9 @@ const GRADUATE_STREAK = 2;      // consecutive correct answers to leave the mist
 const LABELS = ['ア', 'イ', 'ウ', 'エ'];
 
 // ---- Persistence -----------------------------------------------------------
+// cat: the selected exam category (試験区分, e.g. "ST", "AU"); unset means the first one.
 function emptyStore() {
-  return { qstats: {}, wrong: {}, history: [], session: null };
+  return { qstats: {}, wrong: {}, history: [], session: null, cat: null };
 }
 function loadStore() {
   try {
@@ -33,6 +34,7 @@ function saveStore() {
 let data = null;          // questions.json
 let byId = new Map();     // question id -> question
 let examById = new Map(); // exam id -> exam
+let cats = [];            // [{ code: 'ST', name: 'ITストラテジスト' }, ...] in exams.json order
 let store = loadStore();
 let timerHandle = null;
 
@@ -62,9 +64,46 @@ function fmtDate(ts) {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-// Questions that may be asked (needs_review ones are excluded until fixed).
-function activeQuestions(examId) {
-  return data.questions.filter((q) => !q.needs_review && (!examId || q.exam === examId));
+// ---- Categories (試験区分) ---------------------------------------------------
+function curCat() {
+  return cats.some((c) => c.code === store.cat) ? store.cat : cats[0].code;
+}
+function catName(code) {
+  return cats.find((c) => c.code === code)?.name || code;
+}
+function catOfQid(qid) {
+  const q = byId.get(qid);
+  return q ? examById.get(q.exam).category : null;
+}
+// Sessions and history entries saved before categories existed have no cat: derive it.
+function catOf(entry) {
+  return entry.cat || catOfQid(entry.qids?.[0]) || cats[0].code;
+}
+function catSwitch() {
+  if (cats.length < 2) return '';
+  const cur = curCat();
+  return `<div class="seg" role="group" aria-label="試験区分">${cats
+    .map((c) => `<button type="button" data-cat="${esc(c.code)}" aria-pressed="${c.code === cur}"><b>${esc(c.code)}</b><small>${esc(c.name)}</small></button>`)
+    .join('')}</div>`;
+}
+function bindCatSwitch(rerender) {
+  $app.querySelectorAll('[data-cat]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.cat === curCat()) return;
+      store.cat = b.dataset.cat;
+      saveStore();
+      rerender();
+    })
+  );
+}
+
+// Questions that may be asked (needs_review ones are excluded until fixed):
+// one exam, or every exam of a category (default: the selected one).
+function activeQuestions(examId, cat = curCat()) {
+  return data.questions.filter((q) => !q.needs_review && (examId ? q.exam === examId : examById.get(q.exam).category === cat));
+}
+function categoryQuestions(cat = curCat()) {
+  return data.questions.filter((q) => examById.get(q.exam).category === cat);
 }
 function excludedCount(examId) {
   return data.questions.filter((q) => q.needs_review && q.exam === examId).length;
@@ -88,8 +127,8 @@ function recordAnswer(qid, ok) {
     if (store.wrong[qid].streak >= GRADUATE_STREAK) delete store.wrong[qid];
   }
 }
-function notebookIds() {
-  return Object.keys(store.wrong).filter((id) => byId.has(id) && !byId.get(id).needs_review);
+function notebookIds(cat = curCat()) {
+  return Object.keys(store.wrong).filter((id) => byId.has(id) && !byId.get(id).needs_review && catOfQid(id) === cat);
 }
 
 // ---- Rendering helpers -----------------------------------------------------
@@ -164,7 +203,9 @@ function answerButtons(selected, reveal) {
 function viewHome() {
   stopTimer();
   setInfo('');
+  const cat = curCat();
   const examOpts = data.exams
+    .filter((e) => e.category === cat)
     .map((e) => {
       const ex = excludedCount(e.id);
       return `<option value="${esc(e.id)}">${esc(e.label)}${ex ? `（${ex}問除外）` : ''}</option>`;
@@ -174,10 +215,14 @@ function viewHome() {
   const resume =
     s && !s.finished
       ? `<div class="card"><h2>中断中の${s.kind === 'exam' ? '本番' : '演習'}があります</h2>
+         <p class="muted">${esc(catName(catOf(s)))}・${esc(s.kind === 'exam' ? examName(s.examId) : s.title)}</p>
          <div class="btn-row"><button class="btn primary" id="resume">続きから</button><button class="btn" id="discard">破棄</button></div></div>`
       : '';
   const nb = notebookIds().length;
+  const all = categoryQuestions(cat);
+  const active = activeQuestions(null, cat).length;
   render(`
+    ${catSwitch()}
     ${resume}
     <div class="card stack">
       <h2>本番モード</h2>
@@ -197,8 +242,9 @@ function viewHome() {
       <button class="btn" id="start-nb" ${nb ? '' : 'disabled'}>間違いノートを解く（${nb}問）</button>
     </div>
     <button class="btn" id="go-stats">成績を見る</button>
-    <p class="footer-note">問題・正解の出典：独立行政法人情報処理推進機構（IPA）公表の過去問題（各問題に年度・期・試験区分・問番号を表示）。収録 ${activeQuestions().length}問${data.questions.length - activeQuestions().length ? `（確認待ちで除外 ${data.questions.length - activeQuestions().length}問）` : ''}。データ版 ${esc(data.version)}</p>
+    <p class="footer-note">問題・正解の出典：独立行政法人情報処理推進機構（IPA）公表の過去問題（各問題に年度・期・試験区分・問番号を表示）。${esc(catName(cat))}試験 午前Ⅱ 収録 ${active}問${all.length - active ? `（確認待ちで除外 ${all.length - active}問）` : ''}。データ版 ${esc(data.version)}</p>
   `);
+  bindCatSwitch(viewHome);
   document.getElementById('start-exam').onclick = () => startExam(document.getElementById('exam-sel').value);
   document.getElementById('start-drill').onclick = () => startDrill(document.getElementById('drill-sel').value);
   document.getElementById('start-nb').onclick = startNotebook;
@@ -236,7 +282,7 @@ function startExam(sel) {
     qids = activeQuestions(sel).sort((a, b) => a.no - b.no).map((q) => q.id);
   }
   if (!qids.length) return alert('出題できる問題がありません。');
-  store.session = { kind: 'exam', examId: sel, qids, answers: {}, cur: 0, start: Date.now(), limit: EXAM_SECONDS, finished: false };
+  store.session = { kind: 'exam', cat: curCat(), examId: sel, qids, answers: {}, cur: 0, start: Date.now(), limit: EXAM_SECONDS, finished: false };
   saveStore();
   viewExam();
 }
@@ -328,6 +374,7 @@ function finishExam() {
     recordAnswer(id, ok);
   });
   const result = {
+    cat: catOf(s),
     examId: s.examId,
     correct,
     total: s.qids.length,
@@ -343,7 +390,7 @@ function finishExam() {
   viewResult(0);
 }
 function examName(examId) {
-  return examId === 'mix' ? '全年度ランダム' : examById.get(examId).label;
+  return examId === 'mix' ? '全年度ランダム' : examById.get(examId)?.label || examId;
 }
 function viewResult(idx) {
   stopTimer();
@@ -354,7 +401,7 @@ function viewResult(idx) {
   const need = Math.ceil(r.total * PASS_RATE);
   render(`
     <div class="card">
-      <div class="muted">${esc(examName(r.examId))}・${fmtDate(r.date)}・${fmtTime(r.sec)}</div>
+      <div class="muted">${esc(catName(catOf(r)))}・${esc(examName(r.examId))}・${fmtDate(r.date)}・${fmtTime(r.sec)}</div>
       <div class="score">${r.correct} / ${r.total}　${pct(r.correct, r.total)}%</div>
       <div class="verdict ${pass ? 'pass' : 'fail'}">${pass ? '基準点クリア' : '基準点に届かず'}（60%＝${need}問）</div>
       <div class="bar" aria-hidden="true"><div class="fill" style="width:${rate * 100}%"></div><div class="line" style="left:${PASS_RATE * 100}%"><span>60%</span></div></div>
@@ -403,7 +450,7 @@ function viewReview(idx, i) {
 function startDrill(sel) {
   if (!confirmReplaceSession()) return;
   const qs = sel === 'all' ? shuffle(activeQuestions()) : activeQuestions(sel).sort((a, b) => a.no - b.no);
-  store.session = { kind: 'drill', title: sel === 'all' ? '全年度' : examById.get(sel).label, qids: qs.map((q) => q.id), cur: 0, results: {}, finished: false };
+  store.session = { kind: 'drill', cat: curCat(), title: sel === 'all' ? '全年度' : examById.get(sel).label, qids: qs.map((q) => q.id), cur: 0, results: {}, finished: false };
   saveStore();
   viewDrill();
 }
@@ -411,7 +458,7 @@ function startNotebook() {
   if (!confirmReplaceSession()) return;
   const ids = shuffle(notebookIds());
   if (!ids.length) return viewHome();
-  store.session = { kind: 'notebook', title: '間違いノート', qids: ids, cur: 0, results: {}, finished: false };
+  store.session = { kind: 'notebook', cat: curCat(), title: '間違いノート', qids: ids, cur: 0, results: {}, finished: false };
   saveStore();
   viewDrill();
 }
@@ -483,8 +530,9 @@ function viewDrillEnd() {
 function viewStats() {
   stopTimer();
   setInfo('');
+  const cat = curCat();
   let allN = 0, allC = 0;
-  const rows = data.exams.map((e) => {
+  const rows = data.exams.filter((e) => e.category === cat).map((e) => {
     let n = 0, c = 0, seen = 0;
     const qs = data.questions.filter((q) => q.exam === e.id);
     for (const q of qs) {
@@ -494,10 +542,11 @@ function viewStats() {
     allN += n; allC += c;
     return `<tr><td>${esc(e.label)}</td><td>${n ? pct(c, n) + '%' : '－'}</td><td>${c}/${n}</td><td>${seen}/${qs.length}</td></tr>`;
   }).join('');
-  const hist = store.history.map((r, i) => `<tr><td><button class="linkish" data-hist="${i}">${fmtDate(r.date)}</button></td><td>${esc(examName(r.examId))}</td><td>${r.correct}/${r.total}</td><td>${pct(r.correct, r.total)}%</td></tr>`).join('');
+  const hist = store.history.map((r, i) => (catOf(r) !== cat ? '' : `<tr><td><button class="linkish" data-hist="${i}">${fmtDate(r.date)}</button></td><td>${esc(examName(r.examId))}</td><td>${r.correct}/${r.total}</td><td>${pct(r.correct, r.total)}%</td></tr>`)).join('');
   render(`
+    ${catSwitch()}
     <div class="card">
-      <h2>全体の正答率</h2>
+      <h2>${esc(catName(cat))}の正答率</h2>
       <div class="score">${allN ? pct(allC, allN) + '%' : '－'}</div>
       <p class="muted">${allC} / ${allN} 解答（本番・1問ずつ・間違いノートの合計）</p>
     </div>
@@ -510,13 +559,14 @@ function viewStats() {
       ${hist ? `<table class="stats"><thead><tr><th>日時</th><th>回</th><th>点</th><th>率</th></tr></thead><tbody>${hist}</tbody></table>` : '<p class="muted">まだありません。</p>'}
     </div>
     <button class="btn" id="home">ホームへ</button>
-    <p class="footer-note"><button class="linkish" id="reset">記録をすべて消す</button></p>
+    <p class="footer-note"><button class="linkish" id="reset">記録をすべて消す（全区分）</button></p>
   `);
+  bindCatSwitch(viewStats);
   $app.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => viewResult(+b.dataset.hist)));
   document.getElementById('home').onclick = viewHome;
   document.getElementById('reset').onclick = () => {
-    if (!confirm('成績・間違いノート・履歴をすべて消します。元に戻せません。よろしいですか？')) return;
-    store = emptyStore();
+    if (!confirm('全区分の成績・間違いノート・履歴をすべて消します。元に戻せません。よろしいですか？')) return;
+    store = Object.assign(emptyStore(), { cat: store.cat });
     saveStore();
     viewStats();
   };
@@ -539,6 +589,9 @@ async function boot() {
   }
   byId = new Map(data.questions.map((q) => [q.id, q]));
   examById = new Map(data.exams.map((e) => [e.id, e]));
+  for (const e of data.exams) {
+    if (!cats.some((c) => c.code === e.category)) cats.push({ code: e.category, name: e.title.replace(/試験$/, '') });
+  }
   viewHome();
 }
 boot();

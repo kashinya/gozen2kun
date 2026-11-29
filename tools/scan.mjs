@@ -2,8 +2,9 @@
 import * as mupdf from 'mupdf';
 import fs from 'node:fs';
 import { pageBands } from './bands.mjs';
-for (const f of fs.readdirSync('raw').filter((f) => f.endsWith('_qs.pdf'))) {
-  const doc = mupdf.Document.openDocument(fs.readFileSync('raw/' + f), 'application/pdf');
+import { RAW } from './cat.mjs';
+for (const f of fs.readdirSync(RAW).filter((f) => f.endsWith('_qs.pdf'))) {
+  const doc = mupdf.Document.openDocument(fs.readFileSync(`${RAW}/${f}`), 'application/pdf');
   const out = [];
   for (let i = 0; i < doc.countPages(); i++) {
     const { h, bands } = pageBands(doc.loadPage(i));

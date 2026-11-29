@@ -1,12 +1,14 @@
-// Extract official answers from the IPA answer PDFs (text layer) -> build/answers.json
+// Extract official answers from the IPA answer PDFs (text layer) -> data-src/answers.json (merged by exam)
 import * as mupdf from 'mupdf';
 import fs from 'node:fs';
-const out = {};
-for (const f of fs.readdirSync('raw').filter((f) => f.endsWith('_ans.pdf'))) {
+import { RAW, CAT, TITLES } from './cat.mjs';
+const out = fs.existsSync('data-src/answers.json') ? JSON.parse(fs.readFileSync('data-src/answers.json', 'utf8')) : {};
+for (const f of fs.readdirSync(RAW).filter((f) => f.endsWith('_ans.pdf'))) {
   const exam = f.split('_')[0];
-  const doc = mupdf.Document.openDocument(fs.readFileSync('raw/' + f), 'application/pdf');
+  const doc = mupdf.Document.openDocument(fs.readFileSync(`${RAW}/${f}`), 'application/pdf');
   const text = doc.loadPage(0).toStructuredText().asText().normalize('NFKC');
-  const header = text.match(/(令和\s*\S+?年度|平成\s*\d+\s*年度)\s*(春期|秋期)\s*(IT\s*ストラテジスト試験)/);
+  const header = text.match(new RegExp(`((?:令和|平成)\\s*(?:元|\\d+)\\s*年度)\\s*(春期|秋期|10\\s*月)\\s*(${TITLES[CAT]})`));
+  if (!header) throw new Error(`${exam}: header with ${TITLES[CAT]} not found`);
   const section = text.match(/午前\s*[ⅡII]+\s*試験/);
   const pairs = [...text.matchAll(/問\s*(\d+)\s*\n?\s*([アイウエ])/g)].map((m) => [+m[1], m[2]]);
   const answers = {};

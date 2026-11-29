@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 const files = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'data/questions.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...fs.readdirSync('img/st').filter((f) => f.endsWith('.webp')).sort().map((f) => `img/st/${f}`)];
+  ...fs.readdirSync('img').filter((d) => fs.statSync(`img/${d}`).isDirectory()).sort()
+    .flatMap((d) => fs.readdirSync(`img/${d}`).filter((f) => f.endsWith('.webp')).sort().map((f) => `img/${d}/${f}`))];
 const h = crypto.createHash('sha256');
 for (const f of files) if (f !== './') h.update(f).update(fs.readFileSync(f));
 const version = h.digest('hex').slice(0, 12);

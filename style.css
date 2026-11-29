@@ -169,3 +169,15 @@ table.stats th:first-child, table.stats td:first-child { text-align: left; }
 .expl .tag { display: inline-block; font-size: 12px; font-weight: 700; margin-right: 6px; }
 .expl .tag.ok { color: var(--ok); }
 .expl .tag.ng { color: var(--ng); }
+
+/* Category switch (試験区分) */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin-bottom: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.seg button {
+  min-height: 52px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; padding: 4px 6px;
+}
+.seg button b { font-size: 17px; }
+.seg button small { font-size: 12px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+.seg button[aria-pressed="true"] small { color: inherit; opacity: 0.9; }

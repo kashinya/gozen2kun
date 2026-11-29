@@ -33,7 +33,7 @@ for (const e of exams) {
       display: r.display || t.display,
       stem: t.stem,
       choices: { ...t.choices },
-      img: `img/st/${e.src}_q${String(t.no).padStart(2, '0')}.webp`,
+      img: `img/${e.category.toLowerCase()}/${e.src}_q${String(t.no).padStart(2, '0')}.webp`,
       answer: ans[t.no],
     };
     for (const [k, v] of Object.entries(r.fix || {})) {

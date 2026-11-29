@@ -6,5 +6,13 @@
   { "id": "st-2021r03h", "src": "2021r03h", "category": "ST", "label": "令和3年度 春期", "title": "ITストラテジスト試験", "section": "午前Ⅱ" },
   { "id": "st-2019r01a", "src": "2019r01a", "category": "ST", "label": "令和元年度 秋期", "title": "ITストラテジスト試験", "section": "午前Ⅱ" },
   { "id": "st-2018h30a", "src": "2018h30a", "category": "ST", "label": "平成30年度 秋期", "title": "ITストラテジスト試験", "section": "午前Ⅱ" },
-  { "id": "st-2017h29a", "src": "2017h29a", "category": "ST", "label": "平成29年度 秋期", "title": "ITストラテジスト試験", "section": "午前Ⅱ" }
+  { "id": "st-2017h29a", "src": "2017h29a", "category": "ST", "label": "平成29年度 秋期", "title": "ITストラテジスト試験", "section": "午前Ⅱ" },
+  { "id": "au-2025r07a", "src": "2025r07a", "category": "AU", "label": "令和7年度 秋期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2024r06a", "src": "2024r06a", "category": "AU", "label": "令和6年度 秋期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2023r05a", "src": "2023r05a", "category": "AU", "label": "令和5年度 秋期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2022r04a", "src": "2022r04a", "category": "AU", "label": "令和4年度 秋期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2021r03a", "src": "2021r03a", "category": "AU", "label": "令和3年度 秋期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2020r02o", "src": "2020r02o", "category": "AU", "label": "令和2年度 10月", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2019h31h", "src": "2019h31h", "category": "AU", "label": "平成31年度 春期", "title": "システム監査技術者試験", "section": "午前Ⅱ" },
+  { "id": "au-2018h30h", "src": "2018h30h", "category": "AU", "label": "平成30年度 春期", "title": "システム監査技術者試験", "section": "午前Ⅱ" }
 ]
