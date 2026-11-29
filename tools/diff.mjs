@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import { BUILD } from './cat.mjs';
 const norm = (s) => (s || '').normalize('NFKC').replace(/\s+/g, '').replace(/[－−‐–—―ー]/g, (c) => (c === 'ー' ? 'ー' : '-')).replace(/[～〜~]/g, '~').replace(/[“”"]/g, '"').replace(/[‘’']/g, "'");
-const exams = [...new Set(fs.readdirSync(`${BUILD}/tx`).map((f) => f.split('_')[0]))].sort();
+// Exams with both transcriptions present.
+const txFiles = fs.readdirSync(`${BUILD}/tx`);
+const exams = [...new Set(txFiles.map((f) => f.split('_')[0]))].filter((ex) => txFiles.includes(`${ex}_A.json`) && txFiles.includes(`${ex}_B.json`)).sort();
 const out = {};
 let total = 0, diffs = 0;
 for (const ex of exams) {
