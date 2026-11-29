@@ -162,6 +162,7 @@ const cats = [...new Set(data.exams.map((e) => e.category))];
 const catOfQ = (id) => data.exams.find((e) => e.id === byId.get(id).exam).category;
 if (cats.length > 1) {
   const other = cats[1];
+  const nbBefore = await page.textContent('#start-nb');
   const otherExams = data.exams.filter((e) => e.category === other);
   await page.click(`[data-cat="${other}"]`);
   const opts = await page.$$eval('#exam-sel option', (os) => os.map((o) => o.value));
@@ -185,14 +186,17 @@ if (cats.length > 1) {
   check(`${other}: notebook counts only ${other} mistakes`, nbOther.includes('25問'), nbOther);
   await page.click('#go-stats');
   const so = await page.textContent('#app');
-  check(`${other}: stats show ${other} exams and history only`, otherExams.every((e) => so.includes(e.label)) && so.includes('0/25') && !so.includes(`${n - 3}/${n}`));
+  const missing = otherExams.filter((e) => !so.includes(e.label)).map((e) => e.label);
+  // Row texts of the history table (cells joined with |, so adjacent numbers do not run together).
+  const histRows = await page.$$eval('table.stats', (ts) => [...ts.at(-1).querySelectorAll('tbody tr')].map((tr) => [...tr.cells].map((c) => c.textContent).join('|')));
+  check(`${other}: stats show ${other} exams and history only`, !missing.length && histRows.length === 1 && histRows[0].includes('|0/25|'), `missing: ${missing.join(',')} history: ${histRows.join(' / ')}`);
   await page.screenshot({ path: `${shots}/11-stats-${other.toLowerCase()}.png`, fullPage: true });
   await page.click(`[data-cat="${cats[0]}"]`);
   const s0 = await page.textContent('#app');
   check(`${cats[0]}: stats unaffected by ${other}`, s0.includes(`${n - 3}/${n}`) && !/(^|[^0-9])0\/25/.test(s0));
   await page.click('#btn-home');
   const nb0 = await page.textContent('#start-nb');
-  check(`${cats[0]}: notebook unaffected by ${other}`, nb0.includes('0問'), nb0);
+  check(`${cats[0]}: notebook unaffected by ${other}`, nb0 === nbBefore, `${nbBefore} -> ${nb0}`);
 }
 
 // --- Offline: after the service worker is active, go offline, reload, and finish a mixed exam.
